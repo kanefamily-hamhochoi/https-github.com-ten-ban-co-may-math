@@ -1,0 +1,21 @@
+{
+  "name": "Gia Sư Toán 7 - Cô Mây",
+  "short_name": "Cô Mây Toán 7",
+  "description": "Ứng dụng gia sư Socratic Toán lớp 7 - Kết nối tri thức",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F0F8FF",
+  "theme_color": "#5BA4E6",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

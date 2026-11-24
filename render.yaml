@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: co-may-toan-7
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TELEGRAM_TOKEN
+        sync: false
+      - key: PARENT_TELEGRAM_ID
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_PIN
+        sync: false
+      - key: DB_URL
+        fromDatabase:
+          name: comay-postgres
+          property: connectionString
+
+databases:
+  - name: comay-postgres
+    plan: free
+    databaseName: comay_db
+    user: postgres
