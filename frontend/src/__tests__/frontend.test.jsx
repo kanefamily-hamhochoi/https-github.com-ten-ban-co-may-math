@@ -3,10 +3,22 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import Dashboard from '../pages/Dashboard';
+import ChatRoom from '../pages/ChatRoom';
+import ParentPage from '../pages/ParentPage';
 import CameraPicker from '../components/CameraPicker';
 import ChatBubble from '../components/ChatBubble';
 import PinGate from '../components/PinGate';
-import { fetchDashboard, fetchAuthStatus, checkPin, getStoredPin, storePin } from '../services/api';
+import {
+  fetchDashboard,
+  fetchHomeworks,
+  fetchParentOverview,
+  createHomework,
+  startChatSession,
+  fetchAuthStatus,
+  checkPin,
+  getStoredPin,
+  storePin,
+} from '../services/api';
 
 vi.mock('../services/api', () => ({
   fetchDashboard: vi.fn().mockResolvedValue({
@@ -35,7 +47,65 @@ vi.mock('../services/api', () => ({
       },
     ],
   }),
-  startChatSession: vi.fn(),
+  fetchHomeworks: vi.fn().mockResolvedValue([
+    {
+      id: 10,
+      title: 'Bài tập cuối tuần',
+      instruction: 'Làm bài 3 trang 18',
+      image_data_url: null,
+      completed: false,
+      created_at: '2026-11-27T10:00:00Z',
+    },
+  ]),
+  toggleHomeworkComplete: vi.fn().mockResolvedValue({ id: 10, completed: true }),
+  fetchParentOverview: vi.fn().mockResolvedValue({
+    user_id: 1,
+    student_name: 'Minh Anh',
+    grade: 7,
+    telegram_configured: true,
+    summary: {
+      total_sessions: 3,
+      total_minutes: 45,
+      total_practice_attempts: 2,
+      practice_correct: 8,
+      practice_total: 10,
+      unresolved_mistakes_count: 1,
+      resolved_mistakes_count: 2,
+      pending_homework_count: 1,
+    },
+    sessions: [
+      {
+        id: 1,
+        topic: 'Hỏi bài tập',
+        start_time: '2026-11-27T09:00:00Z',
+        end_time: '2026-11-27T09:15:00Z',
+        duration_minutes: 15,
+        student_turns: 4,
+        messages_count: 9,
+        ended: true,
+      },
+    ],
+    practice_attempts: [],
+    mistakes: [],
+    homeworks: [],
+  }),
+  fetchParentSessionDetail: vi.fn().mockResolvedValue({ id: 1, messages: [] }),
+  toggleMistakeResolved: vi.fn().mockResolvedValue({ id: 1, resolved: true }),
+  createHomework: vi.fn().mockResolvedValue({
+    id: 11,
+    title: 'Đề mới',
+    instruction: 'Tính 1/2 + 1/3',
+    image_data_url: null,
+    completed: false,
+    created_at: '2026-11-27T11:00:00Z',
+  }),
+  deleteHomework: vi.fn().mockResolvedValue({ deleted: true, id: 11 }),
+  sendTelegramTest: vi.fn().mockResolvedValue({ sent: true, reason: null }),
+  startChatSession: vi.fn().mockResolvedValue({
+    session_id: 1,
+    session_token: 'tok',
+    welcome_message: 'Chào con!',
+  }),
   sendChatMessage: vi.fn(),
   triggerParentReport: vi.fn(),
   fetchAuthStatus: vi.fn(),
@@ -107,6 +177,10 @@ describe('Gia Sư Toán 7 - Cô Mây Frontend Component Tests', () => {
 
     // Tiến độ hiển thị số buổi thật, không phải phần trăm bịa.
     expect(screen.getByTestId('chapter-sessions-1')).toHaveTextContent('2/5 buổi');
+
+    // Nút vào Góc Phụ huynh và mục Bài bố mẹ giao đều hiển thị.
+    expect(screen.getByTestId('parent-portal-link')).toHaveTextContent('Phụ huynh');
+    expect(await screen.findByTestId('assigned-homework-section')).toHaveTextContent('Bài tập cuối tuần');
   });
 
   it('2. Đảm bảo component CameraPicker kích hoạt đúng event và bắt được file ảnh giấy nháp', () => {
@@ -157,5 +231,50 @@ describe('Gia Sư Toán 7 - Cô Mây Frontend Component Tests', () => {
 
     expect(screen.getByTestId('chat-bubble-model')).toHaveTextContent('☁️ Cô Mây');
     expect(screen.getByTestId('chat-bubble-user')).toHaveTextContent('🧑‍🎓 Con');
+  });
+
+  it('4. ChatRoom cho phép dán ảnh (Ctrl+V) trực tiếp vào khung chat', async () => {
+    render(
+      <MemoryRouter initialEntries={['/chat?mode=ask_homework']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ChatRoom />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(startChatSession).toHaveBeenCalled());
+    const input = screen.getByTestId('chat-text-input');
+    const pastedImg = new File(['pngbytes'], 'de_bai.png', { type: 'image/png' });
+
+    fireEvent.paste(input, {
+      clipboardData: {
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => pastedImg }],
+        files: [pastedImg],
+      },
+    });
+
+    expect(await screen.findByTestId('selected-image-preview')).toHaveTextContent('de_bai.png');
+  });
+
+  it('5. ParentPage hiển thị kết quả học tập và cho phép phụ huynh giao bài mới', async () => {
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ParentPage userId={1} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(fetchParentOverview).toHaveBeenCalledWith(1));
+    expect(await screen.findByTestId('parent-total-sessions')).toHaveTextContent('3');
+    expect(screen.getByTestId('parent-practice-rate')).toHaveTextContent('80%');
+
+    // Chuyển sang tab Giao bài cho con và giao 1 bài mới
+    fireEvent.click(screen.getByTestId('parent-tab-homework'));
+    const textarea = await screen.findByTestId('homework-instruction-input');
+    fireEvent.change(textarea, { target: { value: 'Tính 1/2 + 1/3' } });
+    fireEvent.click(screen.getByTestId('homework-submit-button'));
+
+    await waitFor(() => {
+      expect(createHomework).toHaveBeenCalledWith(
+        expect.objectContaining({ instruction: 'Tính 1/2 + 1/3', userId: 1 })
+      );
+    });
   });
 });

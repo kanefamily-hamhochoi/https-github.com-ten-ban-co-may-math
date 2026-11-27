@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import MenuCard from '../components/MenuCard';
-import { fetchDashboard } from '../services/api';
+import { fetchDashboard, fetchHomeworks, toggleHomeworkComplete } from '../services/api';
 
 const FOUR_MODES = [
   {
@@ -52,6 +52,7 @@ export default function Dashboard({ studentName = 'Bảo Ngọc', userId = 1 }) 
   const [name, setName] = useState(studentName);
   const [chapters, setChapters] = useState(DEFAULT_CHAPTERS);
   const [mistakes, setMistakes] = useState([]);
+  const [homeworks, setHomeworks] = useState([]);
 
   useEffect(() => {
     let mounted = true;
@@ -69,6 +70,11 @@ export default function Dashboard({ studentName = 'Bảo Ngọc', userId = 1 }) 
       .catch(() => {
         // Giữ dữ liệu mặc định nếu chưa bật server
       });
+    fetchHomeworks(false, userId)
+      .then((list) => {
+        if (mounted && Array.isArray(list)) setHomeworks(list);
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
     };
@@ -78,10 +84,23 @@ export default function Dashboard({ studentName = 'Bảo Ngọc', userId = 1 }) 
     navigate(`/chat?mode=${modeObj.mode}&title=${encodeURIComponent(modeObj.title)}`);
   };
 
+  const handleStartHomework = (hw) => {
+    navigate('/chat?mode=ask_homework', { state: { homework: hw } });
+  };
+
+  const handleCompleteHomework = async (hwId) => {
+    try {
+      await toggleHomeworkComplete(hwId);
+      setHomeworks((prev) => prev.filter((h) => h.id !== hwId));
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F0F8FF] text-slate-800 p-4 sm:p-6 max-w-4xl mx-auto">
       {/* Header */}
-      <header className="bg-white rounded-3xl p-6 shadow-sm border border-sky-100 mb-6 flex items-center justify-between">
+      <header className="bg-white rounded-3xl p-6 shadow-sm border border-sky-100 mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-sky-600 bg-sky-50 px-3 py-1 rounded-full">
             Toán 7 • Kết nối tri thức
@@ -93,10 +112,75 @@ export default function Dashboard({ studentName = 'Bảo Ngọc', userId = 1 }) 
             Cô Mây luôn ở đây để đồng hành cùng con qua từng bước giải toán ☁️
           </p>
         </div>
-        <div className="hidden sm:flex w-16 h-16 rounded-2xl bg-sky-100 items-center justify-center text-3xl">
-          ☁️
+        <div className="flex items-center gap-3">
+          <Link
+            to="/phu-huynh"
+            data-testid="parent-portal-link"
+            className="px-4 py-2.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-sm font-bold border border-indigo-200 transition-colors whitespace-nowrap"
+          >
+            👨‍👩‍👧 Phụ huynh
+          </Link>
+          <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-sky-100 items-center justify-center text-3xl">
+            ☁️
+          </div>
         </div>
       </header>
+
+      {/* Bài tập bố mẹ giao (nếu có) */}
+      {homeworks.length > 0 && (
+        <section
+          aria-label="Bài bố mẹ giao"
+          data-testid="assigned-homework-section"
+          className="mb-6 bg-white rounded-3xl p-5 shadow-sm border-2 border-indigo-200 space-y-3"
+        >
+          <h2 className="text-lg font-bold text-indigo-900 flex items-center gap-2">
+            <span>📌 Bài bố mẹ giao</span>
+            <span className="text-xs bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full font-semibold">
+              {homeworks.length} bài
+            </span>
+          </h2>
+          <ul className="space-y-3">
+            {homeworks.map((hw) => (
+              <li
+                key={hw.id}
+                className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  {hw.image_data_url && (
+                    <img
+                      src={hw.image_data_url}
+                      alt={hw.title}
+                      className="w-14 h-14 rounded-xl object-cover border border-indigo-200 bg-white shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-800 text-sm">{hw.title}</div>
+                    {hw.instruction && (
+                      <div className="text-xs text-slate-600 line-clamp-2 mt-0.5">{hw.instruction}</div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleStartHomework(hw)}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                  >
+                    Làm cùng Cô Mây →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCompleteHomework(hw.id)}
+                    className="px-3 py-2 rounded-xl bg-white border border-indigo-200 hover:bg-emerald-50 text-emerald-700 text-xs font-bold"
+                  >
+                    ✅ Xong
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Học bài theo chương: giải thích + ví dụ từng bước + bài tập thực hành */}
       <Link

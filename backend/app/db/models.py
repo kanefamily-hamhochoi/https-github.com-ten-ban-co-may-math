@@ -110,3 +110,19 @@ class ChapterPractice(Base):
     session_id = Column(Integer, ForeignKey("chat_sessions.id"), nullable=False, index=True)
     chapter_id = Column(Integer, ForeignKey("chapters.id"), nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class AssignedHomework(Base):
+    """Bài tập phụ huynh giao cho con (có thể kèm văn bản và/hoặc ảnh đề bài)."""
+
+    __tablename__ = "assigned_homework"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    instruction = Column(Text, nullable=True)
+    image_mime = Column(String(64), nullable=True)
+    image_base64 = Column(Text, nullable=True)
+    completed = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)

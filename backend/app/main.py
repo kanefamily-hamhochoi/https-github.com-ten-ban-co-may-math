@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.db.session import engine
 from app.db.models import Base
-from app.api import chat, dashboard, practice, report
+from app.api import chat, dashboard, parent, practice, report
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -26,7 +26,7 @@ if settings.ALLOWED_ORIGINS:
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "X-App-Pin"],
     )
 
@@ -35,6 +35,7 @@ app.include_router(chat.router, dependencies=pin_protected)
 app.include_router(dashboard.router, dependencies=pin_protected)
 app.include_router(report.router, dependencies=pin_protected)
 app.include_router(practice.router, dependencies=pin_protected)
+app.include_router(parent.router, dependencies=pin_protected)
 
 
 @app.get("/health")

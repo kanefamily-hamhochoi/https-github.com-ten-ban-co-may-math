@@ -583,3 +583,103 @@ def test_app_pin_brute_force_is_limited(client):
         codes = [client.get("/api/auth/check", headers={"X-App-Pin": f"{i:04d}"}).status_code for i in range(11)]
     assert codes[:10] == [401] * 10
     assert codes[10] == 429
+
+
+# ---------- Góc Phụ huynh & Giao bài tập ----------
+
+def test_parent_overview_session_detail_and_mistake_toggle(client):
+    started = start(client, mode="ask_homework")
+    with patch.object(gemini_service, "_client", make_genai_client("Gợi ý bước 1")):
+        resp = client.post(
+            "/api/chat/send",
+            data={
+                "session_id": str(started["session_id"]),
+                "session_token": started["session_token"],
+                "text": "Giải phương trình 2x + 3 = 7",
+            },
+        )
+        assert resp.status_code == 200
+
+    # Thêm một lượt luyện tập có 1 câu sai để tạo MistakeLog
+    prac = client.post(
+        "/api/practice/1",
+        json={
+            "results": [
+                {"exercise_id": "c1-1", "correct": True, "skill": "Cộng số hữu tỉ"},
+                {"exercise_id": "c1-2", "correct": False, "skill": "Nhân số hữu tỉ âm"},
+            ]
+        },
+    )
+    assert prac.status_code == 200
+
+    ov = client.get("/api/parent/overview")
+    assert ov.status_code == 200
+    data = ov.json()
+    assert data["summary"]["total_sessions"] == 1
+    assert data["summary"]["total_practice_attempts"] == 1
+    assert data["summary"]["practice_correct"] == 1
+    assert data["summary"]["practice_total"] == 2
+    assert data["summary"]["unresolved_mistakes_count"] == 1
+    assert len(data["sessions"]) == 1
+    assert data["sessions"][0]["student_turns"] == 1
+
+    # Xem chi tiết hội thoại buổi học
+    detail = client.get(f"/api/parent/sessions/{started['session_id']}")
+    assert detail.status_code == 200
+    msgs = detail.json()["messages"]
+    assert any("2x + 3 = 7" in m["content"] for m in msgs)
+    assert any("Gợi ý bước 1" in m["content"] for m in msgs)
+
+    # Phụ huynh đánh dấu đã sửa lỗi
+    mistake_id = data["mistakes"][0]["id"]
+    toggled = client.post(f"/api/parent/mistakes/{mistake_id}/toggle")
+    assert toggled.status_code == 200
+    assert toggled.json()["resolved"] is True
+
+    # Bảo vệ bằng mã PIN
+    with patch("app.core.access.settings.APP_PIN", "2468"):
+        assert client.get("/api/parent/overview").status_code == 401
+        assert client.get("/api/parent/overview", headers={"X-App-Pin": "2468"}).status_code == 200
+
+
+def test_parent_homework_crud_and_image_upload(client):
+    # Thiếu cả đề bài và ảnh -> 422
+    empty = client.post("/api/parent/homework", data={"title": "Trống", "instruction": ""})
+    assert empty.status_code == 422
+
+    # File không phải ảnh -> 415
+    bad_file = client.post(
+        "/api/parent/homework",
+        data={"title": "Sai loại", "instruction": "Làm bài 1"},
+        files={"image": ("note.txt", b"hello", "text/plain")},
+    )
+    assert bad_file.status_code == 415
+
+    # Giao bài hợp lệ kèm ảnh PNG
+    created = client.post(
+        "/api/parent/homework",
+        data={"title": "Bài tập cuối tuần", "instruction": "Làm bài 2 trang 15"},
+        files={"image": ("de_bai.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+    )
+    assert created.status_code == 200
+    hw = created.json()
+    assert hw["title"] == "Bài tập cuối tuần"
+    assert hw["completed"] is False
+    assert hw["image_data_url"].startswith("data:image/png;base64,")
+
+    # Danh sách bài chưa làm có bài này
+    listed = client.get("/api/parent/homework")
+    assert listed.status_code == 200
+    assert len(listed.json()) == 1
+
+    # Đánh dấu hoàn thành -> không còn trong danh sách chưa làm
+    done = client.post(f"/api/parent/homework/{hw['id']}/complete")
+    assert done.status_code == 200
+    assert done.json()["completed"] is True
+    assert client.get("/api/parent/homework").json() == []
+    assert len(client.get("/api/parent/homework?include_completed=true").json()) == 1
+
+    # Xoá bài tập
+    deleted = client.delete(f"/api/parent/homework/{hw['id']}")
+    assert deleted.status_code == 200
+    assert client.get("/api/parent/homework?include_completed=true").json() == []

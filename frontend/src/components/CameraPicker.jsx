@@ -25,7 +25,6 @@ export default function CameraPicker({ onSelectImage, disabled = false }) {
         data-testid="camera-file-input"
         type="file"
         accept="image/*"
-        capture="environment"
         onChange={handleFileChange}
         className="hidden"
         disabled={disabled}
@@ -35,11 +34,11 @@ export default function CameraPicker({ onSelectImage, disabled = false }) {
         data-testid="camera-picker-button"
         onClick={handleButtonClick}
         disabled={disabled}
-        title="Chụp ảnh giấy nháp"
-        className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-semibold text-sm transition-colors disabled:opacity-50"
+        title="Chọn hoặc chụp ảnh đề bài / giấy nháp"
+        className="flex items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-semibold text-sm transition-colors disabled:opacity-50 whitespace-nowrap"
       >
-        <span role="img" aria-label="Camera">📷</span>
-        <span>Chụp nháp</span>
+        <span role="img" aria-label="Ảnh">📷</span>
+        <span>Gửi ảnh</span>
       </button>
     </div>
   );

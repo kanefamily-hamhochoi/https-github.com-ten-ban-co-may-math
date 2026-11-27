@@ -86,3 +86,54 @@ export async function triggerParentReport({ sessionId, sessionToken }) {
   });
   return response.data;
 }
+
+export async function sendTelegramTest() {
+  const response = await apiClient.post('/api/reports/telegram-test');
+  return response.data;
+}
+
+export async function fetchParentOverview(userId = 1) {
+  const response = await apiClient.get('/api/parent/overview', { params: { user_id: userId } });
+  return response.data;
+}
+
+export async function fetchParentSessionDetail(sessionId) {
+  const response = await apiClient.get(`/api/parent/sessions/${sessionId}`);
+  return response.data;
+}
+
+export async function toggleMistakeResolved(mistakeId) {
+  const response = await apiClient.post(`/api/parent/mistakes/${mistakeId}/toggle`);
+  return response.data;
+}
+
+export async function fetchHomeworks(includeCompleted = false, userId = 1) {
+  const response = await apiClient.get('/api/parent/homework', {
+    params: { include_completed: includeCompleted, user_id: userId },
+  });
+  return response.data;
+}
+
+export async function createHomework({ title = '', instruction = '', imageFile = null, userId = 1 }) {
+  const formData = new FormData();
+  formData.append('title', title);
+  formData.append('instruction', instruction);
+  formData.append('user_id', String(userId));
+  if (imageFile) {
+    formData.append('image', imageFile);
+  }
+  const response = await apiClient.post('/api/parent/homework', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+}
+
+export async function toggleHomeworkComplete(homeworkId) {
+  const response = await apiClient.post(`/api/parent/homework/${homeworkId}/complete`);
+  return response.data;
+}
+
+export async function deleteHomework(homeworkId) {
+  const response = await apiClient.delete(`/api/parent/homework/${homeworkId}`);
+  return response.data;
+}
